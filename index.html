@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, shrink-to-fit=yes">
+  <title>星光偶像 · 爱豆模拟器</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Segoe UI', 'Noto Sans', 'Helvetica Neue', system-ui, -apple-system, sans-serif;
+    }
+    body {
+      background: #0b0b12;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 12px;
+    }
+    #app {
+      width: 100%;
+      max-width: 420px;
+      height: 90vh;
+      max-height: 780px;
+      background: #1a1a24;
+      border-radius: 32px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.6), 0 0 0 2px rgba(255,255,255,0.08);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+      color: #f0e6ff;
+    }
+    .screen {
+      display: none;
+      flex-direction: column;
+      height: 100%;
+      overflow-y: auto;
+      padding: 16px;
+      scrollbar-width: thin;
+      scrollbar-color: #6e45a0 #2a2a36;
+    }
+    .screen.active {
+      display: flex;
+    }
+    .screen::-webkit-scrollbar {
+      width: 5px;
+    }
+    .screen::-webkit-scrollbar-track {
+      background: #2a2a36;
+      border-radius: 10px;
+    }
+    .screen::-webkit-scrollbar-thumb {
+      background: #8b5cf6;
+      border-radius: 10px;
+    }
+    .bottom-nav {
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      background: #15151f;
+      padding: 8px 4px;
+      border-top: 1px solid #2e2e42;
+      margin-top: auto;
+    }
+    .nav-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      font-size: 10px;
+      color: #8888aa;
+      gap: 4px;
+      background: none;
+      border: none;
+      cursor: pointer;
+      transition: 0.2s;
+      padding: 4px 8px;
+      border-radius: 20px;
+    }
+    .nav-item.active {
+      color: #d4b3ff;
+      background: #2e2a48;
+      font-weight: bold;
+    }
+    .nav-item span {
+      font-size: 18px;
+    }
+    button {
+      background: #3d3560;
+      border: none;
+      color: white;
+      padding: 10px 16px;
+      border-radius: 24px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-size: 14px;
+      background: linear-gradient(135deg, #5f4b8b, #3b2e5a);
+      box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+    }
+    button:active {
+      transform: scale(0.96);
+      background: #7b61b0;
+    }
+    .card {
+      background: #21212f;
+      border-radius: 20px;
+      padding: 14px;
+      margin-bottom: 14px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    }
+    input, textarea {
+      background: #2b2b3b;
+      border: 1px solid #4a4a6a;
+      border-radius: 14px;
+      padding: 12px;
+      color: white;
+      width: 100%;
+      margin: 6px 0;
+      font-size: 14px;
+    }
+    .red-text {
+      color: #ff5e7e;
+      font-weight: bold;
+    }
+    .private-msg {
+      border-left: 4px solid #ff3b5c;
+      background: #2d1e2b;
+    }
+    .flex-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    .stat-badge {
+      background: #2e2e44;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+  <!-- 屏幕容器动态切换 -->
+  <div id="homeScreen" class="screen active"></div>
+  <div id="lysScreen" class="screen"></div>
+  <div id="weiboScreen" class="screen"></div>
+  <div id="wechatScreen" class="screen"></div>
+  <div id="liveScreen" class="screen"></div>
+  <div id="comebackScreen" class="screen"></div>
+  <div id="jobScreen" class="screen"></div>
+  <div id="settingsScreen" class="screen"></div>
+
+  <div class="bottom-nav">
+    <button class="nav-item active" data-screen="home"><span>🏠</span>主页</button>
+    <button class="nav-item" data-screen="lys"><span>💌</span>私信</button>
+    <button class="nav-item" data-screen="weibo"><span>🐦</span>微博</button>
+    <button class="nav-item" data-screen="wechat"><span>💬</span>聊天</button>
+    <button class="nav-item" data-screen="live"><span>📹</span>直播</button>
+    <button class="nav-item" data-screen="comeback"><span>🎵</span>回归</button>
+    <button class="nav-item" data-screen="job"><span>📋</span>外务</button>
+    <button class="nav-item" data-screen="settings"><span>⚙️</span>设定</button>
+  </div>
+</div>
+
+<script>
+  (function() {
+    // ----- 游戏状态 -----
+    const state = {
+      artistName: 'Stellar',
+      fanName: 'Twinkle',
+      avatar: '🌟',
+      color: '#c084fc',
+      fans: 12400,
+      fame: 56,
+      blackFans: 210,
+      sasaeng: 43,
+      // 私信对话
+      lysMessages: [],
+      // 微博动态
+      weiboPosts: [],
+      // 微信聊天
+      wechatChats: [],
+      // 直播状态
+      liveActive: false,
+      liveMessages: [],
+      // 回归企划
+      comebackAlbum: { title: 'MOONLIGHT', cover: '🌙', songs: ['Lunar','Starlight','Destiny'] },
+      albumSales: 34500,
+      chartRank: 4,
+      // 外务记录
+      jobHistory: [],
+      // 存档标识
+    };
+
+    // 工具函数
+    function saveGame() {
+      localStorage.setItem('idol_simulator_save', JSON.stringify(state));
+      alert('💾 存档已保存！');
+    }
+    function loadGame() {
+      const saved = localStorage.getItem('idol_simulator_save');
+      if (saved) {
+        try {
+          const data = JSON.parse(saved);
+          Object.assign(state, data);
+          alert('📂 存档读取成功');
+        } catch (e) {}
+      }
+      renderAll();
+    }
+
+    // 随机外务生成
+    function generateRandomJob() {
+      const types = [
+        { base: '电视剧', roles: ['《月之痕》男主','《蓝色信》女二','《热血高校》客串'] },
+        { base: '综艺', roles: ['《奔跑吧偶像》常驻MC','《星光露营》一期嘉宾','《厨房秘密》飞行嘉宾'] }
+      ];
+      const type = types[Math.floor(Math.random()*types.length)];
+      const role = type.roles[Math.floor(Math.random()*type.roles.length)];
+      const fameBoost = Math.floor(Math.random() * 18) + 5;
+      return { id: Date.now(), desc: `${type.base} · ${role}`, fameBoost };
+    }
+
+    // 更新UI渲染
+    function renderAll() {
+      renderHome();
+      renderLys();
+      renderWeibo();
+      renderWechat();
+      renderLive();
+      renderComeback();
+      renderJob();
+      renderSettings();
+    }
+
+    // 主页
+    function renderHome() {
+      const screen = document.getElementById('homeScreen');
+      screen.innerHTML = `
+        <div class="card" style="text-align:center;">
+          <div style="font-size:48px;">${state.avatar}</div>
+          <h2 style="color:${state.color};">${state.artistName}</h2>
+          <p>💖 ${state.fanName} · 应援色 <span style="color:${state.color};">●</span></p>
+        </div>
+        <div class="card flex-row" style="justify-content:space-around;">
+          <div class="stat-badge">👥粉丝 ${state.fans}</div>
+          <div class="stat-badge">⭐名气 ${state.fame}</div>
+          <div class="stat-badge">🖤黑粉 ${state.blackFans}</div>
+          <div class="stat-badge red-text">🚨私生 ${state.sasaeng}</div>
+        </div>
+        <div class="card">
+          <h3>📊 喜爱值</h3>
+          <progress value="${state.fans}" max="20000" style="width:100%; height:20px; border-radius:20px;"></progress>
+          <p>${state.fans} / 20000</p>
+        </div>
+        <button onclick="saveGame()">💾 保存进度</button>
+        <button onclick="loadGame()" style="margin-left:8px;">📂 读取存档</button>
+      `;
+    }
+
+    // Lysn私信 (私生饭标红)
+    function renderLys() {
+      const screen = document.getElementById('lysScreen');
+      let html = `<h3>💌 粉丝私信 (Lysn风格)</h3>`;
+      if (state.lysMessages.length === 0) {
+        html += `<p>暂无消息，等待粉丝来信...</p>`;
+      }
+      state.lysMessages.forEach((msg, idx) => {
+        const isSasaeng = msg.sender.includes('私生') || msg.type === 'sasaeng';
+        html += `<div class="card ${isSasaeng ? 'private-msg' : ''}">
+          <strong class="${isSasaeng ? 'red-text' : ''}">${msg.sender}</strong>: ${msg.text}
+          ${msg.reply ? `<div style="margin-top:6px; color:#cbb5ff;">↳ 我的回复: ${msg.reply}</div>` : ''}
+          ${!msg.reply ? `<input id="replyInput${idx}" placeholder="回复内容..." style="margin-top:6px;"><button onclick="replyLys(${idx})">发送</button>` : ''}
+        </div>`;
+      });
+      html += `<button onclick="addRandomLysMessage()">📩 模拟收到私信</button>`;
+      screen.innerHTML = html;
+    }
+
+    window.replyLys = function(idx) {
+      const input = document.getElementById(`replyInput${idx}`);
+      if (input && input.value.trim()) {
+        state.lysMessages[idx].reply = input.value.trim();
+        renderLys();
+      }
+    };
+    window.addRandomLysMessage = function() {
+      const senders = ['爱丽', '小星星', '永远支持你', '私生饭_跟踪者'];
+      const sender = senders[Math.floor(Math.random()*senders.length)];
+      const texts = ['欧尼今天好美！','什么时候回归？','我在你公司楼下。','想你了'];
+      const msg = {
+        sender,
+        text: texts[Math.floor(Math.random()*texts.length)],
+        type: sender.includes('私生') ? 'sasaeng' : 'fan',
+        reply: null
+      };
+      state.lysMessages.push(msg);
+      if (msg.type === 'sasaeng') state.sasaeng += 1;
+      renderLys();
+    };
+
+    // 微博
+    function renderWeibo() {
+      const screen = document.getElementById('weiboScreen');
+      let html = `<h3>🐦 微博 · 实时热搜</h3>
+      <div class="card">🔥 #${state.artistName}_新造型  <span style="color:#ffaa00;">热</span></div>
+      <div class="card">📸 粉丝上传图片</div>
+      <div><input id="weiboText" placeholder="发一条微博..."><input id="weiboImage" placeholder="图片链接(可留空)"><button onclick="postWeibo()">发送</button></div>`;
+      
+      state.weiboPosts.forEach(post => {
+        html += `<div class="card"><strong>${state.artistName}</strong>: ${post.text}`;
+        if (post.image) html += `<br><span style="color:#aaa;">🖼️ ${post.image}</span>`;
+        html += `</div>`;
+      });
+      screen.innerHTML = html;
+    }
+    window.postWeibo = function() {
+      const text = document.getElementById('weiboText')?.value;
+      const image = document.getElementById('weiboImage')?.value;
+      if (text || image) {
+        state.weiboPosts.unshift({ text: text || '', image: image || '' });
+        state.fame += 2;
+        state.fans += 20;
+        renderWeibo();
+        renderHome();
+      }
+    };
+
+    // 微信风格
+    function renderWechat() {
+      const screen = document.getElementById('wechatScreen');
+      let html = `<h3>💬 工作聊天</h3>`;
+      state.wechatChats.forEach((chat, i) => {
+        html += `<div class="card"><strong>${chat.with}</strong>: ${chat.message}</div>`;
+      });
+      html += `<input id="wechatContact" placeholder="经纪人/好友名"><input id="wechatMsg" placeholder="消息"><button onclick="sendWechat()">发送</button>`;
+      screen.innerHTML = html;
+    }
+    window.sendWechat = function() {
+      const contact = document.getElementById('wechatContact')?.value;
+      const msg = document.getElementById('wechatMsg')?.value;
+      if (contact && msg) {
+        state.wechatChats.push({ with: contact, message: msg });
+        renderWechat();
+      }
+    };
+
+    // 直播
+    function renderLive() {
+      const screen = document.getElementById('liveScreen');
+      let html = `<h3>📹 直播互动</h3>`;
+      if (state.liveActive) {
+        html += `<p>🔴 直播中... 观众: ${Math.floor(state.fans/10)}</p>`;
+      } else {
+        html += `<button onclick="startLive()">▶ 开始直播</button>`;
+      }
+      state.liveMessages.slice(-5).forEach(m => html += `<div class="card">${m}</div>`);
+      html += `<input id="liveChatInput" placeholder="和粉丝说话..."><button onclick="sendLiveMsg()">发送</button>`;
+      screen.innerHTML = html;
+    }
+    window.startLive = function() { state.liveActive = true; state.fame+=3; renderLive(); renderHome(); };
+    window.sendLiveMsg = function() {
+      const input = document.getElementById('liveChatInput');
+      if (input?.value) {
+        state.liveMessages.push(`💬 ${input.value}`);
+        state.fans += 5;
+        renderLive();
+        renderHome();
+      }
+    };
+
+    // 回归
+    function renderComeback() {
+      const screen = document.getElementById('comebackScreen');
+      let html = `<h3>🎵 回归企划</h3>
+      <div class="card">📀 ${state.comebackAlbum.title} ${state.comebackAlbum.cover}</div>
+      <p>💽 销量: ${state.albumSales} | 音源榜: #${state.chartRank}</p>
+      <input id="albumTitle" placeholder="专辑名"><input id="albumCover" placeholder="封面emoji"><input id="songsList" placeholder="歌曲(逗号分隔)">
+      <button onclick="updateComeback()">更新回归</button>`;
+      screen.innerHTML = html;
+    }
+    window.updateComeback = function() {
+      const title = document.getElementById('albumTitle')?.value;
+      const cover = document.getElementById('albumCover')?.value;
+      const songs = document.getElementById('songsList')?.value;
+      if (title) state.comebackAlbum.title = title;
+      if (cover) state.comebackAlbum.cover = cover;
+      if (songs) state.comebackAlbum.songs = songs.split(',');
+      state.albumSales += Math.floor(Math.random()*2000);
+      state.chartRank = Math.max(1, Math.floor(Math.random()*10));
+      state.fame += 5;
+      renderComeback();
+      renderHome();
+    };
+
+    // 外务中心
+    function renderJob() {
+      const screen = document.getElementById('jobScreen');
+      let html = `<h3>📋 外务资源</h3>`;
+      html += `<button onclick="applyRandomJob()">🎲 申请随机外务</button>`;
+      state.jobHistory.slice(-4).forEach(j => {
+        html += `<div class="card">📌 ${j.desc} (+${j.fameBoost}名气)</div>`;
+      });
+      screen.innerHTML = html;
+    }
+    window.applyRandomJob = function() {
+      const job = generateRandomJob();
+      state.jobHistory.push(job);
+      state.fame += job.fameBoost;
+      state.sasaeng += Math.floor(job.fameBoost/3);
+      state.fans += job.fameBoost*30;
+      renderJob();
+      renderHome();
+    };
+
+    // 设定
+    function renderSettings() {
+      const screen = document.getElementById('settingsScreen');
+      screen.innerHTML = `
+        <h3>⚙️ 艺人设定</h3>
+        <input id="setName" placeholder="艺名" value="${state.artistName}">
+        <input id="setFan" placeholder="粉丝名" value="${state.fanName}">
+        <input id="setAvatar" placeholder="头像(emoji)" value="${state.avatar}">
+        <input id="setColor" type="color" value="${state.color}">
+        <button onclick="applySettings()">保存设定</button>
+      `;
+    }
+    window.applySettings = function() {
+      state.artistName = document.getElementById('setName')?.value || state.artistName;
+      state.fanName = document.getElementById('setFan')?.value || state.fanName;
+      state.avatar = document.getElementById('setAvatar')?.value || state.avatar;
+      state.color = document.getElementById('setColor')?.value || state.color;
+      renderAll();
+    };
+
+    // 导航切换
+    document.querySelectorAll('.nav-item').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const screenId = btn.dataset.screen + 'Screen';
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(screenId).classList.add('active');
+        renderAll();
+      });
+    });
+
+    // 初始化
+    window.saveGame = saveGame;
+    window.loadGame = loadGame;
+    renderAll();
+    loadGame(); // 尝试读取存档
+  })();
+</script>
+</body>
+  </html>
